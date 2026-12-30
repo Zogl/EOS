@@ -21,6 +21,7 @@ from akkudoktoreos.config.readiness import (
     check_weather,
     config_readiness,
     config_value,
+    hint_pv,
 )
 from akkudoktoreos.core.coreabc import get_adapter
 from akkudoktoreos.server import eos
@@ -624,6 +625,26 @@ class TestReadiness:
         set_value(config, "feedintariff.provider", "FeedInTariffEnergyCharts")
         hints = config_readiness(config, default_location=DEFAULT_LOCATION, addon=False).hints
         assert hints == {area: [] for area in hints}
+
+    def test_ready_with_volatile_pv_learning(self, config):
+        """The adaptive PV forecast works without a database: a hint, but no reason to be not ready."""
+        self.test_ready_when_nothing_is_left(config)
+        set_value(config, "database.provider", None)
+        assert hint_pv(config) == []  # Only the adaptive forecast learns
+        set_value(config, "pvforecast.provider", "PVForecastAdaptiveAkkudoktor")
+        set_value(
+            config, "pvforecast.planes", [{**GEOMETRY, "peakpower": 8.0, "measurement_key": "pv1"}]
+        )
+        for database in (None, "NoDB"):
+            set_value(config, "database.provider", database)
+            readiness = config_readiness(config, default_location=DEFAULT_LOCATION, addon=False)
+            assert readiness.ready
+            assert readiness.areas["pv"] == []
+            assert len(readiness.hints["pv"]) == 1
+            assert "database.provider" in readiness.hints["pv"][0]
+        for database in ("SQLite", "LMDB"):
+            set_value(config, "database.provider", database)
+            assert hint_pv(config) == []
 
 
 class TestReadinessEndpoint:

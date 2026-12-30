@@ -242,6 +242,18 @@ class TestWizardSteps:
         set_value(config_details, "load.provider", None)
         assert step_config_names(step, config_details) == ["load.provider"]
 
+    def test_adaptive_pv_offers_the_database(self, config_details):
+        """The setting that keeps the learned PV correction is next to the provider that learns."""
+        step = wizard_step("pv")
+        set_value(config_details, "pvforecast.provider", "PVForecastAdaptiveAkkudoktor")
+        assert step_config_names(step, config_details) == [
+            "pvforecast.provider",
+            "pvforecast.planes",
+            "database.provider",
+        ]
+        set_value(config_details, "pvforecast.provider", "PVForecastAkkudoktor")
+        assert "database.provider" not in step_config_names(step, config_details)
+
     def test_choice_with_list_value(self, config_details):
         step = wizard_step("measurements")
         set_value(config_details, "adapter.provider", ["HomeAssistant", "NodeRED"])

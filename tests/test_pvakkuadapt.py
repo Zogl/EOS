@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pandas as pd
 import pytest
+from loguru import logger
 
 from akkudoktoreos.measurement.quality import MeasurementSample
 from akkudoktoreos.prediction.pvakkuadapt import (
@@ -905,6 +906,46 @@ async def test_forced_update_of_the_disabled_provider_is_not_skipped(provider, c
     await provider.update_data()
     with pytest.raises(ValueError, match="distinct measurement keys"):
         await provider.update_data(force_enable=True)
+
+
+@pytest.mark.asyncio
+async def test_learning_without_a_database_is_reported_once(provider, config_eos):
+    """The log names the setting that keeps the learning, again only if a database is removed."""
+    # The provider is a singleton: another test may have caused the warning.
+    provider._volatile_learning_reported = False
+
+    async def warnings() -> int:
+        messages: list[str] = []
+        sink_id = logger.add(
+            lambda message: messages.append(message.record["message"]), level="WARNING"
+        )
+        try:
+            # The step after the warning ends the update
+            with (
+                patch.object(type(provider), "_sync_measurements", side_effect=ConnectionError),
+                pytest.raises(ConnectionError),
+            ):
+                await provider._update_data()
+        finally:
+            logger.remove(sink_id)
+        return sum("database.provider" in message for message in messages)
+
+    # Neither the REST status, which opens the store, nor a forced update of the provider while
+    # another one is selected may cause the warning, use it up or repeat it.
+    config_eos.pvforecast.provider = "PVForecastAkkudoktor"
+    provider.store()
+    assert await warnings() == 0
+    config_eos.pvforecast.provider = "PVForecastAdaptiveAkkudoktor"
+    assert await warnings() == 1
+    assert await warnings() == 0
+    config_eos.pvforecast.provider = "PVForecastAkkudoktor"
+    assert await warnings() == 0
+    config_eos.pvforecast.provider = "PVForecastAdaptiveAkkudoktor"
+    assert await warnings() == 0
+    config_eos.database.provider = "SQLite"
+    assert await warnings() == 0
+    config_eos.database.provider = "NoDB"
+    assert await warnings() == 1
 
 
 class TestAdaptiveRequestCache:

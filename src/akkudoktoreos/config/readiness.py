@@ -371,6 +371,18 @@ def check_pv(config: ConfigDict, addon: bool = False) -> list[str]:
     return todo
 
 
+def hint_pv(config: ConfigDict) -> list[str]:
+    """Advise on the optional settings of PV: the adaptive forecast works without a database."""
+    provider = config_value(config, "pvforecast.provider")
+    database = config_value(config, "database.provider")
+    if provider != "PVForecastAdaptiveAkkudoktor" or database not in (None, "NoDB"):
+        return []
+    return [
+        "PVForecastAdaptiveAkkudoktor has no database to keep what it learns, so it starts to "
+        "learn from zero after every restart of EOS. Set database.provider to SQLite or LMDB."
+    ]
+
+
 def check_weather(config: ConfigDict) -> list[str]:
     """Report what is still to do for the weather forecast."""
     provider = config_value(config, "weather.provider")
@@ -579,5 +591,6 @@ def config_readiness(
     }
     areas = {area: check() for area, check in checks.items()}
     hints: dict[str, list[str]] = {area: [] for area in areas}
+    hints["pv"] = hint_pv(config)
     hints["prices"] = hint_prices(config)
     return ConfigReadiness(ready=not any(areas.values()), areas=areas, hints=hints)

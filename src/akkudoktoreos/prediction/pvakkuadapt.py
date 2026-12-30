@@ -161,6 +161,8 @@ class PVForecastAdaptiveAkkudoktor(
     _learning_store: PVLearningStore | None = PrivateAttr(default=None)
     _store_identity: tuple[str, str | None] | None = PrivateAttr(default=None)
     _store_lock: Any = PrivateAttr(default_factory=threading.RLock)
+    # Whether the log says that a restart loses the learning (warned once).
+    _volatile_learning_reported: bool = PrivateAttr(default=False)
 
     @classmethod
     def provider_id(cls) -> str:
@@ -187,6 +189,18 @@ class PVForecastAdaptiveAkkudoktor(
                 )
                 self._store_identity = identity
             return self._learning_store
+
+    def _report_volatile_learning(self, store: PVLearningStore) -> None:
+        """Warn once that a restart loses the learning, and again if the database is removed."""
+        if store.persistent:
+            self._volatile_learning_reported = False
+        elif self.enabled() and not self._volatile_learning_reported:
+            self._volatile_learning_reported = True
+            logger.warning(
+                "Adaptive PV has no database to keep what it learns (database.provider): it starts "
+                "to learn from zero after every restart of EOS. Set database.provider to SQLite or "
+                "LMDB."
+            )
 
     async def save(self) -> bool:
         """Save the forecast, and the learning data that a backup kept from being saved."""
@@ -1162,6 +1176,7 @@ class PVForecastAdaptiveAkkudoktor(
             raise ValueError("Power and learning-status measurements must use distinct keys.")
         issue = pd.Timestamp(to_datetime(in_timezone=self.config.general.timezone))
         store = await asyncio.to_thread(self.store)
+        self._report_volatile_learning(store)
         await self._sync_measurements(issue)
         signature = await asyncio.to_thread(self._signature)
         try:

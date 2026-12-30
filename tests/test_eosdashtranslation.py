@@ -9,6 +9,7 @@ import anyio
 import pytest
 from starlette.requests import Request
 
+from akkudoktoreos.config.readiness import hint_pv
 from akkudoktoreos.server.dash import translation
 from akkudoktoreos.server.dash.translation import (
     CATALOGUES,
@@ -113,5 +114,8 @@ def test_readiness_translation_preserves_setting_name():
             "bat1 ist mehreren Wechselrichtern zugeordnet (inv1, inv2). "
             'Siehe "Several inverters at one battery" in der Dokumentation.'
         )
+        (hint,) = hint_pv({"pvforecast": {"provider": "PVForecastAdaptiveAkkudoktor"}})
+        assert translate_readiness(hint) != hint
+        assert "database.provider" in translate_readiness(hint)
     finally:
         LANGUAGE.reset(token)

@@ -328,7 +328,11 @@ on the web event loop. Pruning removes only adaptive namespaces' expired records
 
 Set `database.provider` to `SQLite` or `LMDB` before enabling persistent learning.
 With `null` or `NoDB`, learning is explicitly volatile and an old private file is
-not imported. `/status.storage` exposes the selected backend and persistence state.
+not imported: every restart of EOS starts the learning from zero. EOS then logs a
+warning, and `GET /v1/config/readiness` and the step **PV system** of the setup
+assistant in EOSdash give a hint. `/status.storage` exposes the selected backend and
+persistence state. What was learned in memory is not transferred to a database that is
+selected later.
 Changing the global database provider also affects other EOS persistence; choose it
 as part of the installation configuration.
 

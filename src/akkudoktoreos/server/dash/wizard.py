@@ -278,7 +278,7 @@ with the peak power of its side.
                 "pvforecast.provider",
                 {
                     "PVForecastAkkudoktor": ("pvforecast.planes",),
-                    "PVForecastAdaptiveAkkudoktor": ("pvforecast.planes",),
+                    "PVForecastAdaptiveAkkudoktor": ("pvforecast.planes", "database.provider"),
                     "PVForecastForecastSolar": (
                         "pvforecast.planes",
                         "pvforecast.forecastsolar.api_key",
